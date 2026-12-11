@@ -14,7 +14,7 @@ on:
         description: 'Check to force video recording for playback (Default: OFF)'
         type: boolean
         required: false
-        default: false
+        default: true
 
 concurrency:
   group: am4-bot
@@ -24,6 +24,7 @@ jobs:
   test:
     timeout-minutes: 29
     runs-on: ubuntu-24.04
+    name: Run AM4 Bot
 
     # Required permission so the bot can push keepalive commits to the repository
     permissions:
