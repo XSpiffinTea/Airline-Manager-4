@@ -1,112 +1,122 @@
 name: Playwright Tests
+
 on:
+  schedule:
+    - cron: '17 * * * *' # Runs once every hour at :17 UTC (use '17,47 * * * *' for every 30 min)
   workflow_dispatch:
     inputs:
-      aktifkan_random_delay:
-        description: 'Centang untuk aktifkan Random Delay (Default: ON)'
+      enable_random_delay:
+        description: 'Check to enable Random Delay (Default: ON)'
         type: boolean
         required: false
         default: true
-      paksa_simpan_video:
-        description: 'Centang jika ingin paksa rekam video untuk ditonton (Default: OFF)'
+      force_save_video:
+        description: 'Check to force video recording for playback (Default: OFF)'
         type: boolean
         required: false
         default: false
 
+concurrency:
+  group: am4-bot
+  cancel-in-progress: false
+
 jobs:
   test:
     timeout-minutes: 29
-    runs-on: ubuntu-22.04
-    
-    # Hak akses wajib agar bot bisa melakukan push commit ke dalam repositori
+    runs-on: ubuntu-24.04
+
+    # Required permission so the bot can push keepalive commits to the repository
     permissions:
       contents: write
 
     steps:
-    - uses: actions/checkout@v4
-    
-    - name: Random Delay
-      # Langkah ini hanya berjalan jika opsi 'aktifkan_random_delay' bernilai true (tercentang)
-      if: github.event.inputs.aktifkan_random_delay == 'true' || github.event.inputs.aktifkan_random_delay == ''
-      run: |
-         DELAY=$(( RANDOM % 1500 ))
-         echo "Menunggu $DELAY detik..."
-         sleep $DELAY
+      - uses: actions/checkout@v4
 
-    - uses: actions/setup-node@v4
-      with:
-        node-version: '22' # Aman dari bug freeze ekstraksi ZIP
+      - name: Random Delay
+        # Runs when 'enable_random_delay' is checked or during automatic scheduled runs
+        if: github.event.inputs.enable_random_delay == 'true' || github.event.inputs.enable_random_delay == ''
+        run: |
+          DELAY=$(( RANDOM % 300 ))
+          echo "Waiting $DELAY seconds..."
+          sleep $DELAY
 
-    - name: Install dependencies
-      run: npm ci
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22' # Avoids ZIP extraction freeze bug in lts/*
 
-    - name: Get Playwright version
-      id: pw-version
-      run: echo "version=$(npx playwright --version | awk '{print $2}')" >> $GITHUB_OUTPUT
+      - name: Install dependencies
+        run: npm ci
 
-    - uses: actions/cache@v4
-      id: playwright-cache
-      with:
-        path: ~/.cache/ms-playwright
-        key: ${{ runner.os }}-playwright-${{ steps.pw-version.outputs.version }}
+      - name: Get Playwright version
+        id: pw-version
+        run: echo "version=$(npx playwright --version | awk '{print $2}')" >> $GITHUB_OUTPUT
 
-    - name: Disable Man-DB Auto-Update
-      run: |
-        sudo debconf-set-selections <<< "man-db man-db/auto-update boolean false"
-        sudo dpkg-reconfigure man-db
+      - uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ steps.pw-version.outputs.version }}
 
-    - name: Install Playwright Browsers & System Dependencies
-      env:
-        NODE_OPTIONS: "--max-old-space-size=4096"
-      run: npx playwright install --with-deps chromium
+      - name: Disable Man-DB Auto-Update
+        run: |
+          sudo debconf-set-selections <<< "man-db man-db/auto-update boolean false"
+          sudo dpkg-reconfigure man-db
 
-    - name: Install Xvfb (Virtual Display Layer)
-      # Menambahkan alat Xvfb agar server Linux memiliki layar monitor virtual
-      run: sudo apt-get update && sudo apt-get install -y xvfb
+      - name: Install Playwright Browsers & System Dependencies
+        env:
+          NODE_OPTIONS: "--max-old-space-size=4096"
+        run: npx playwright install --with-deps chromium
 
-    - name: Create .env file
-      run: |
-        touch .env
-        echo "EMAIL=${{ secrets.EMAIL }}" >> .env
-        echo "PASSWORD=${{ secrets.PASSWORD }}" >> .env
-        echo "MAX_FUEL_PRICE=${{ vars.MAX_FUEL_PRICE }}" >> .env
-        echo "MAX_CO2_PRICE=${{ vars.MAX_CO2_PRICE }}" >> .env
-        echo "INCREASE_AIRLINE_REPUTATION=${{ vars.INCREASE_AIRLINE_REPUTATION }}" >> .env
-        echo "CAMPAIGN_TYPE=${{ vars.CAMPAIGN_TYPE }}" >> .env
-        echo "CAMPAIGN_DURATION=${{ vars.CAMPAIGN_DURATION }}" >> .env
-        # --- PERBAIKAN BARU: Memasukkan variabel maintenance dinamis ---
-        echo "REPAIR_WEAR=${{ vars.REPAIR_WEAR }}" >> .env
-        echo "HOURS_CHECK=${{ vars.HOURS_CHECK }}" >> .env
+      - name: Install Xvfb (Virtual Display Layer)
+        # Installs Xvfb so the Linux runner has a virtual monitor
+        run: sudo apt-get update && sudo apt-get install -y xvfb
 
-    - name: Run Playwright tests (Headed Mode via Xvfb)
-      env:
-        PAKSI_VIDEO: ${{ github.event.inputs.paksa_simpan_video }}
-      run: xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24" npx playwright test --headed
-      
-    - name: Upload Test Results
-      uses: actions/upload-artifact@v4
-      if: always() # Tetap selalu upload seperti bawaan asli Anda
-      with:
-        name: playwright-report
-        path: test-results/
-        retention-days: 7
+      - name: Create .env file
+        env:
+          EMAIL: ${{ secrets.EMAIL }}
+          PASSWORD: ${{ secrets.PASSWORD }}
+        run: |
+          {
+            printf 'EMAIL=%s\n' "$EMAIL"
+            printf 'PASSWORD=%s\n' "$PASSWORD"
+            echo "MAX_FUEL_PRICE=${{ vars.MAX_FUEL_PRICE }}"
+            echo "MAX_CO2_PRICE=${{ vars.MAX_CO2_PRICE }}"
+            echo "INCREASE_AIRLINE_REPUTATION=${{ vars.INCREASE_AIRLINE_REPUTATION }}"
+            echo "CAMPAIGN_TYPE=${{ vars.CAMPAIGN_TYPE }}"
+            echo "CAMPAIGN_DURATION=${{ vars.CAMPAIGN_DURATION }}"
+            # Dynamic maintenance threshold variables
+            echo "REPAIR_WEAR=${{ vars.REPAIR_WEAR }}"
+            echo "HOURS_CHECK=${{ vars.HOURS_CHECK }}"
+          } > .env
 
-    # SOLUSI KOREKSI: Otomatis push file last-commit.txt jika ada perubahan dari script spec.ts
-    - name: Keepalive Via Auto Commit
-      if: always()
-      run: |
-        # Konfigurasi identitas Git
-        git config user.name "github-actions[bot]"
-        git config user.email "github-actions[bot]@users.noreply.github.com"
-        
-        # Cek apakah ada perubahan nyata pada file last-commit.txt
-        if [ -f "last-commit.txt" ] && git status --porcelain | grep -q "last-commit.txt"; then
-          echo "Terdeteksi perubahan pada last-commit.txt. Menjalankan auto-commit..."
-          git add last-commit.txt
-          # Tag [skip ci] wajib agar commit ini tidak memicu run tes baru secara berulang-ulang
-          git commit -m "chore: keepalive update [skip ci]"
-          git push
-        else
-          echo "Tidak ada perubahan pada last-commit.txt (Bukan tanggal 1 atau sudah di-commit pada sesi sebelumnya). Git tetap bersih."
-        fi
-        
+      - name: Run Playwright tests (Headed Mode via Xvfb)
+        env:
+          PAKSI_VIDEO: ${{ github.event.inputs.force_save_video }}
+        run: xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24" npx playwright test --headed
+
+      - name: Upload Test Results
+        uses: actions/upload-artifact@v4
+        if: always() # Always upload test results and recorded videos
+        with:
+          name: playwright-report
+          path: test-results/
+          retention-days: 7
+
+      # Automatically push last-commit.txt if modified by the test script (60-day keepalive)
+      - name: Keepalive Via Auto Commit
+        if: always()
+        run: |
+          # Configure Git identity
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          # Check if last-commit.txt has actual changes
+          if [ -f "last-commit.txt" ] && git status --porcelain | grep -q "last-commit.txt"; then
+            echo "Changes detected in last-commit.txt. Running auto-commit..."
+            git add last-commit.txt
+            # [skip ci] prevents this commit from triggering a recursive workflow run
+            git commit -m "chore: keepalive update [skip ci]"
+            git push
+          else
+            echo "No changes in last-commit.txt (not the 1st of the month or already committed). Working tree clean."
+          fi
