@@ -106,7 +106,7 @@ export class MaintenanceUtils {
         
         await GeneralUtils.randomSleep(3000, 4500);
         
-        let clicked = false;
+        let requestedCount = 0;
         let didScroll = false; 
 
         // Scroll through the list to load aircraft cards before counting them.
@@ -121,12 +121,15 @@ export class MaintenanceUtils {
         await this.page.mouse.wheel(0, -2500);
         await GeneralUtils.randomSleep(800, 1200);
 
-        let cardsCount = await this.page.locator('.bg-white').count();
+        // The summary also has a white background. Only aircraft have the check control.
+        const panel = this.page.locator('#maintPlanAction');
+        const aircraftCards = panel.locator('.opa-check:visible');
+        const cardsCount = await aircraftCards.count();
         console.log(`[Task] Checking ${cardsCount} aircraft cards for A-checks due within ${this.hoursCheck} hours.`);
 
         for (let i = 0; i < cardsCount; i++) {
             // Selecting a card can refresh the list, so look it up again by index.
-            const cardElement = this.page.locator('.bg-white').nth(i);
+            const cardElement = aircraftCards.nth(i);
             
             try {
                 await cardElement.waitFor({ state: 'attached', timeout: 3000 });
@@ -135,32 +138,12 @@ export class MaintenanceUtils {
                 continue;
             }
 
-            // Try bringing the card into view once. Skip it if it is still hidden.
-            if (!(await cardElement.isVisible())) {
-                await cardElement.scrollIntoViewIfNeeded();
-                await GeneralUtils.randomSleep(300, 600);
-                if (!(await cardElement.isVisible())) continue;
-            }
+            // Read only the hours field. Aircraft names can contain numbers too.
+            const fields = await cardElement.locator(':scope > b').allInnerTexts();
+            const hoursText = fields.length === 1 ? fields[0].trim() : '';
+            const hoursRemaining = /^\d+$/.test(hoursText) ? Number(hoursText) : null;
 
-            // Select an aircraft when its remaining hours are at or below the limit,
-            // even if the card shows no warning.
-            const cardText = await cardElement.innerText();
-            
-            const hasDangerText = await cardElement.locator('.text-danger').count() > 0;
-            
-            // Look for the number below "Hours to check" or before an hour unit.
-            const hourMatch = cardText.match(/hours\s*to\s*check\s*[\r\n\s]*(\d+)/i) || cardText.match(/(\d+)\s*(?=hr|hour)/i);
-            let hoursRemaining = null; 
-            
-            if (hourMatch) {
-                hoursRemaining = parseInt(hourMatch[1], 10);
-            } else {
-                // As a last resort, treat the first number on the card as hours remaining.
-                const backupMatch = cardText.match(/\d+/);
-                if (backupMatch) hoursRemaining = parseInt(backupMatch[0], 10);
-            }
-
-            // Use the red warning only if the card has no readable number.
+            // Use the red warning only when the hours are unreadable.
             let needsCheck = false;
             let selectionReason = "";
 
@@ -169,7 +152,7 @@ export class MaintenanceUtils {
                     needsCheck = true;
                     selectionReason = `${hoursRemaining} hours remaining, at or below the ${this.hoursCheck}-hour threshold`;
                 }
-            } else if (hasDangerText) {
+            } else if (await cardElement.locator('.text-danger').count() > 0) {
                 needsCheck = true;
                 selectionReason = "red warning (.text-danger) with no readable hours";
             }
@@ -188,27 +171,39 @@ export class MaintenanceUtils {
                 }
 
                 await GeneralUtils.moveAndClick(this.page, cardElement);
-                clicked = true;
+                requestedCount++;
 
                 // Let the list update before checking the next card.
                 await GeneralUtils.randomSleep(1500, 2500);
             }
         }
 
-        // Only submit a bulk check if at least one aircraft was selected.
-        if (clicked) {
-            if (didScroll) {
-                await this.scrollBackToTop();
-            } else {
-                await GeneralUtils.randomSleep(1000, 2000);
-            }
-            
-            const planBulkCheckButton = this.page.getByRole('button', { name: 'Plan bulk check' });
-            await GeneralUtils.moveAndClick(this.page, planBulkCheckButton);
-            console.log("[Maintenance] Submitted the bulk check request.");
-        } else {
+        if (requestedCount === 0) {
             console.log("[Maintenance] No aircraft selected for a bulk check.");
+            return;
         }
+
+        if (didScroll) {
+            await this.scrollBackToTop();
+        } else {
+            await GeneralUtils.randomSleep(1000, 2000);
+        }
+
+        // Confirm the game registered the selections before submitting the batch.
+        const selectedCount = Number(await panel.locator('#dataAc').innerText());
+        if (selectedCount !== requestedCount) {
+            console.warn(`[Maintenance] Expected ${requestedCount} selections, found ${selectedCount}. Skipping bulk check.`);
+            return;
+        }
+
+        // The game marks the button inactive with a CSS class.
+        const submitButton = panel.locator('#bulk-check-btn:not(.not-active)');
+        if (!(await submitButton.isVisible())) {
+            console.warn('[Maintenance] The bulk check button is inactive. Skipping submission.');
+            return;
+        }
+        await submitButton.click({ timeout: 10000 });
+        console.log(`[Maintenance] Requested A-checks for ${selectedCount} aircraft.`);
     }
 }
 
