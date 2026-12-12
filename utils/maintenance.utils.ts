@@ -64,7 +64,7 @@ export class MaintenanceUtils {
     }
 
     private async scrollBackToTop() {
-        console.log("Melakukan scroll balik ke atas secara manusiawi...");
+        console.log("Scrolling back toward the top of the list.");
         const upSteps = Math.floor(Math.random() * 3) + 4;
         for (let k = 0; k < upSteps; k++) {
             const scrollAmount = -(Math.floor(Math.random() * 200) + 200); 
@@ -83,7 +83,7 @@ export class MaintenanceUtils {
         await GeneralUtils.moveAndClick(this.page, bulkRepairButton);
         await GeneralUtils.randomSleep(1200, 2200);
         
-        console.log(`Memilih ambang batas perbaikan ${this.repairWear}% dengan jeda pencarian visual...`);
+        console.log(`Setting the repair threshold to ${this.repairWear}%.`);
         const repairPercentSelect = this.page.locator('#repairPct');
         await this.moveAndSelectOption(repairPercentSelect, this.repairWear);
         await GeneralUtils.randomSleep(1200, 2500);
@@ -110,7 +110,7 @@ export class MaintenanceUtils {
         let didScroll = false; 
 
         // Scroll through the list to load aircraft cards before counting them.
-        console.log("[Maintenance] Melakukan pre-scroll ke bawah panel untuk memuat seluruh komponen kartu...");
+        console.log("[Maintenance] Scrolling down to load aircraft cards.");
         for (let s = 0; s < 5; s++) {
             await this.page.mouse.wheel(0, 450);
             await GeneralUtils.randomSleep(200, 450);
@@ -122,7 +122,7 @@ export class MaintenanceUtils {
         await GeneralUtils.randomSleep(800, 1200);
 
         let cardsCount = await this.page.locator('.bg-white').count();
-        console.log(`[Task] Mengevaluasi ${cardsCount} kartu pesawat dari atas ke bawah (Ambang batas: <= ${this.hoursCheck} jam)...`);
+        console.log(`[Task] Checking ${cardsCount} aircraft cards for A-checks due within ${this.hoursCheck} hours.`);
 
         for (let i = 0; i < cardsCount; i++) {
             // Selecting a card can refresh the list, so look it up again by index.
@@ -131,7 +131,7 @@ export class MaintenanceUtils {
             try {
                 await cardElement.waitFor({ state: 'attached', timeout: 3000 });
             } catch (e) {
-                console.log(`[Warning] Kartu indeks ${i} tidak merespon/hilang. Lanjut ke kartu berikutnya.`);
+                console.log(`[Warning] Aircraft card ${i} did not appear in time. Skipping it.`);
                 continue;
             }
 
@@ -161,21 +161,21 @@ export class MaintenanceUtils {
             }
 
             // Use the red warning only if the card has no readable number.
-            let harusDiCheck = false;
-            let alasan = "";
+            let needsCheck = false;
+            let selectionReason = "";
 
             if (hoursRemaining !== null) {
                 if (hoursRemaining <= this.hoursCheck) {
-                    harusDiCheck = true;
-                    alasan = `Sisa ${hoursRemaining} jam (Di bawah/sama dengan batas ${this.hoursCheck} jam) [Berdasarkan Angka Teks]`;
+                    needsCheck = true;
+                    selectionReason = `${hoursRemaining} hours remaining, at or below the ${this.hoursCheck}-hour threshold`;
                 }
             } else if (hasDangerText) {
-                harusDiCheck = true;
-                alasan = "Gagal membaca teks angka, tetapi terdeteksi warna merah (.text-danger)";
+                needsCheck = true;
+                selectionReason = "red warning (.text-danger) with no readable hours";
             }
 
-            if (harusDiCheck) {
-                console.log(`[Preventif] Klik kartu pesawat indeks ${i} karena: ${alasan}`);
+            if (needsCheck) {
+                console.log(`[Maintenance] Selecting aircraft card ${i} (${selectionReason})`);
 
                 await cardElement.scrollIntoViewIfNeeded();
                 await GeneralUtils.randomSleep(400, 800);
@@ -205,9 +205,9 @@ export class MaintenanceUtils {
             
             const planBulkCheckButton = this.page.getByRole('button', { name: 'Plan bulk check' });
             await GeneralUtils.moveAndClick(this.page, planBulkCheckButton);
-            console.log("[Maintenance] Batch bulk check berhasil dieksekusi!");
+            console.log("[Maintenance] Submitted the bulk check request.");
         } else {
-            console.log("[Preventif] Selesai. Semua pesawat dalam kondisi aman di atas batas jam terbang.");
+            console.log("[Maintenance] No aircraft selected for a bulk check.");
         }
     }
 }

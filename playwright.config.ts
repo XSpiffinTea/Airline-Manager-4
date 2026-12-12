@@ -7,7 +7,7 @@ import { defineConfig, devices } from '@playwright/test';
 // require('dotenv').config();
 
 // The workflow passes the video setting to Playwright through the environment.
-const isPaksaNonton = process.env.PAKSI_VIDEO === 'true';
+const forceSaveVideo = process.env.PAKSI_VIDEO === 'true';
 
 /**
  * See https://playwright.dev.
@@ -33,9 +33,9 @@ export default defineConfig({
     trace: 'on-first-retry',
     
     // Keep screenshots and videos from passing tests only when requested.
-    screenshot: isPaksaNonton ? 'on' : 'only-on-failure',
+    screenshot: forceSaveVideo ? 'on' : 'only-on-failure',
     
-    video: isPaksaNonton ? 'on' : 'retain-on-failure'
+    video: forceSaveVideo ? 'on' : 'retain-on-failure'
   },
 
   /* Configure projects for major browsers */

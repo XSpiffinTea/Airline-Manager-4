@@ -80,7 +80,7 @@ export class GeneralUtils {
         await page.goto('https://www.airlinemanager.com/');
         
         // If the network stays busy, continue waiting for the Play Free button.
-        await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => console.log("Network belum sepenuhnya idle, lanjut saja..."));
+        await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => console.log("The network is still busy. Continuing to the login screen."));
 
         const playFreeButton = page.getByRole('button', { name: 'PLAY FREE NOW' });
         await GeneralUtils.moveAndClick(page, playFreeButton, 30000); 
