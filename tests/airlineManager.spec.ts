@@ -16,32 +16,32 @@ test('All Operations', async ({ page }) => {
   test.setTimeout(180000);
 
   // On the first day of each UTC month, write the marker once. CI handles the commit.
-  const hariIni = new Date();
-  const tanggalUTC = hariIni.getUTCDate();
+  const today = new Date();
+  const utcDayOfMonth = today.getUTCDate();
 
-  if (tanggalUTC === 1) {
-    const formatBulanIni = `${hariIni.getUTCFullYear()}-${String(hariIni.getUTCMonth() + 1).padStart(2, '0')}`;
+  if (utcDayOfMonth === 1) {
+    const currentMonthKey = `${today.getUTCFullYear()}-${String(today.getUTCMonth() + 1).padStart(2, '0')}`;
     const logFilePath = path.join(__dirname, '../last-commit.txt'); 
 
-    let sudahCommitBulanIni = false;
+    let hasMonthlyMarker = false;
 
     if (fs.existsSync(logFilePath)) {
-      const isiLog = fs.readFileSync(logFilePath, 'utf8');
-      if (isiLog.includes(formatBulanIni)) {
-        sudahCommitBulanIni = true;
+      const logContents = fs.readFileSync(logFilePath, 'utf8');
+      if (logContents.includes(currentMonthKey)) {
+        hasMonthlyMarker = true;
       }
     }
 
-    if (!sudahCommitBulanIni) {
-      console.log(`[Keepalive] Sesi pertama Tanggal 1 terdeteksi. Menulis log baru untuk bulan: ${formatBulanIni}`);
-      const kontenLogBaru = `Last Successful Keepalive Commit: ${formatBulanIni} (Executed at: ${hariIni.toISOString()} WIB/UTC)\n`;
-      fs.writeFileSync(logFilePath, kontenLogBaru, 'utf8');
-      console.log("[Keepalive] File 'last-commit.txt' berhasil diperbarui. Langkah .yml akhir yang akan melakukan push.");
+    if (!hasMonthlyMarker) {
+      console.log(`[Keepalive] Writing the monthly marker for ${currentMonthKey}.`);
+      const newLogContents = `Last Successful Keepalive Commit: ${currentMonthKey} (Executed at: ${today.toISOString()} WIB/UTC)\n`;
+      fs.writeFileSync(logFilePath, newLogContents, 'utf8');
+      console.log("[Keepalive] Updated last-commit.txt. The workflow handles the commit and push.");
     } else {
-      console.log(`[Keepalive] Bot sudah menulis log sukses untuk bulan ${formatBulanIni} pada sesi sebelumnya. Melewati pembaruan file agar git bersih.`);
+      console.log(`[Keepalive] Skipping update. The marker already exists for ${currentMonthKey}.`);
     }
   } else {
-    console.log(`[Keepalive] Hari ini Tanggal ${tanggalUTC} UTC. Pembaruan log keepalive dilewati.`);
+    console.log(`[Keepalive] Skipping update on day ${utcDayOfMonth} of the month (UTC).`);
   }
 
   const fuelUtils = new FuelUtils(page);
@@ -52,7 +52,7 @@ test('All Operations', async ({ page }) => {
 
   // Click above the map controls to dismiss the open panel.
   const clickBlankSpaceTop = async () => {
-    console.log('Mengeklik area kosong di atas layar untuk menutup menu...');
+    console.log('Closing the menu by clicking above the map controls.');
     const randomX = Math.floor(Math.random() * (600 - 200 + 1) + 200);
     const randomY = Math.floor(Math.random() * (30 - 15 + 1) + 15);
     
@@ -78,7 +78,7 @@ test('All Operations', async ({ page }) => {
     const keys = Object.keys(menuTiles).filter(key => key !== currentMenuKey);
     const randomKey = keys[Math.floor(Math.random() * keys.length)];
     
-    console.log(`[Anti-Freeze] Pancingan aktif! Membuka sekilas menu [${randomKey}] untuk me-refresh halaman...`);
+    console.log(`[Anti-Freeze] Briefly opening [${randomKey}] before retrying.`);
     await clickBlankSpaceTop();
     await GeneralUtils.randomSleep(1000, 1800);
     
@@ -95,7 +95,7 @@ test('All Operations', async ({ page }) => {
   await GeneralUtils.randomSleep(5000, 8000);
 
   const runFuel = async (attempt = 1) => {
-    console.log(`[Task] Memulai Modul Bahan Bakar & CO2 (Percobaan ${attempt})...`);
+    console.log(`[Task] Starting fuel and CO2 purchases (attempt ${attempt}).`);
     const currentBalance = await fuelUtils.getCurrentBalance();
     console.log('[Task] Current account balance before opening Fuel: ' + currentBalance);
 
@@ -106,13 +106,13 @@ test('All Operations', async ({ page }) => {
     try {
       await page.getByPlaceholder('Amount to purchase').waitFor({ state: 'visible', timeout: 8000 });
     } catch (error) {
-      console.log('[Task] Modul Fuel gagal terbuka/freeze.');
+      console.log('[Task] The fuel panel did not open in time.');
       if (attempt < 2) {
         await triggerRandomMenuPoke('fuel');
         await runFuel(attempt + 1);
         return;
       } else {
-        throw new Error('Modul Fuel tetap gagal dimuat setelah pemancingan menu.');
+        throw new Error('The fuel panel failed to load after one retry.');
       }
     }
     
@@ -128,11 +128,11 @@ test('All Operations', async ({ page }) => {
     await GeneralUtils.randomSleep(1500, 3000);
 
     await clickBlankSpaceTop();
-    console.log('[Task] Modul Bahan Bakar Selesai.');
+    console.log('[Task] Finished the fuel and CO2 checks.');
   };
 
   const runMaintenance = async (attempt = 1) => {
-    console.log(`[Task] Memulai Modul Pemeliharaan & Perbaikan Pesawat (Percobaan ${attempt})...`);
+    console.log(`[Task] Starting aircraft checks and repairs (attempt ${attempt}).`);
     await clickBlankSpaceTop();
     await GeneralUtils.randomSleep(1000, 1800);
 
@@ -142,13 +142,13 @@ test('All Operations', async ({ page }) => {
     try {
       await page.getByRole('button', { name: ' Plan' }).waitFor({ state: 'visible', timeout: 15000 });
     } catch (error) {
-      console.log('[Task] Modul Maintenance gagal terbuka/freeze.');
+      console.log('[Task] The maintenance panel did not open in time.');
       if (attempt < 2) {
         await triggerRandomMenuPoke('maintenance');
         await runMaintenance(attempt + 1);
         return;
       } else {
-        throw new Error('Modul Maintenance tetap gagal dimuat setelah pemancingan menu.');
+        throw new Error('The maintenance panel failed to load after one retry.');
       }
     }
 
@@ -161,11 +161,11 @@ test('All Operations', async ({ page }) => {
     await GeneralUtils.randomSleep(2000, 4000);
 
     await clickBlankSpaceTop();
-    console.log('[Task] Modul Pemeliharaan Selesai.');
+    console.log('[Task] Finished maintenance.');
   };
 
   const runCampaign = async (attempt = 1) => {
-    console.log(`[Task] Memulai Modul Kampanye Pemasaran (Sebelum Depart) (Percobaan ${attempt})...`);
+    console.log(`[Task] Checking marketing campaigns before departure (attempt ${attempt}).`);
     
     await GeneralUtils.moveAndClick(page, menuTiles.campaign);
     await GeneralUtils.randomSleep(2500, 4500);
@@ -174,13 +174,13 @@ test('All Operations', async ({ page }) => {
     try {
       await page.getByRole('button', { name: ' Marketing' }).waitFor({ state: 'visible', timeout: 8000 });
     } catch (error) {
-      console.log('[Task] Modul Kampanye gagal terbuka/freeze.');
+      console.log('[Task] The campaign panel did not open in time.');
       if (attempt < 2) {
         await triggerRandomMenuPoke('campaign');
         await runCampaign(attempt + 1);
         return;
       } else {
-        throw new Error('Modul Kampanye tetap gagal dimuat setelah pemancingan menu.');
+        throw new Error('The campaign panel failed to load after one retry.');
       }
     }
     
@@ -188,11 +188,11 @@ test('All Operations', async ({ page }) => {
     await GeneralUtils.randomSleep(1500, 3000);
 
     await clickBlankSpaceTop();
-    console.log('[Task] Modul Kampanye Pemasaran Selesai.');
+    console.log('[Task] Finished checking marketing campaigns.');
   };
 
   const runDepart = async () => {
-    console.log('[Task] Memulai Modul Pelepasan Armada (Depart All)...');
+    console.log('[Task] Starting Depart All.');
     
     await GeneralUtils.moveAndClick(page, menuTiles.depart);
     
@@ -204,11 +204,11 @@ test('All Operations', async ({ page }) => {
       await fleetUtils.departPlanes();
       await GeneralUtils.randomSleep(2000, 4000);
     } catch (error) {
-      console.log('[Task] Eksekusi di dalam menu depart mendeteksi kondisi normal/selesai.');
+      console.log('[Task] An error interrupted the departure step. Continuing.');
     }
 
     await clickBlankSpaceTop();
-    console.log('[Task] Modul Pelepasan Armada Selesai.');
+    console.log('[Task] Finished the departure step.');
   };
 
   // Shuffle only fuel and maintenance so marketing always runs just before departure.
@@ -219,7 +219,7 @@ test('All Operations', async ({ page }) => {
     [initialTasks[i], initialTasks[j]] = [initialTasks[j], initialTasks[i]];
   }
 
-  console.log('--- Memulai Urutan Operasi Maskapai ---');
+  console.log('--- Starting airline operations ---');
 
   for (const task of initialTasks) {
     await task();
@@ -233,7 +233,7 @@ test('All Operations', async ({ page }) => {
 
   await runDepart();
 
-  console.log('--- Seluruh Operasi Sukses Dieksekusi ---');
+  console.log('--- Airline operations finished ---');
 
   await GeneralUtils.randomSleep(3000, 5000);
   page.close();
