@@ -149,7 +149,7 @@ export class MaintenanceUtils {
             const hasDangerText = await cardElement.locator('.text-danger').count() > 0;
             
             // Look for the number below "Hours to check" or before an hour unit.
-            const hourMatch = cardText.match(/hours\s*to\s*check\s*[\r\n\s]*(\d+)/i) || cardText.match(/(\d+)\s*(?=hr|hour|jam)/i);
+            const hourMatch = cardText.match(/hours\s*to\s*check\s*[\r\n\s]*(\d+)/i) || cardText.match(/(\d+)\s*(?=hr|hour)/i);
             let hoursRemaining = null; 
             
             if (hourMatch) {

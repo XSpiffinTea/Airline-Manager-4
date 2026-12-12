@@ -7,7 +7,7 @@ import { defineConfig, devices } from '@playwright/test';
 // require('dotenv').config();
 
 // The workflow passes the video setting to Playwright through the environment.
-const forceSaveVideo = process.env.PAKSI_VIDEO === 'true';
+const forceSaveVideo = process.env.FORCE_SAVE_VIDEO === 'true';
 
 /**
  * See https://playwright.dev.

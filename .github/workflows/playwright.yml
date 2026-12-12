@@ -92,7 +92,7 @@ jobs:
 
       - name: Run Playwright tests (Headed Mode via Xvfb)
         env:
-          PAKSI_VIDEO: ${{ github.event.inputs.force_save_video }}
+          FORCE_SAVE_VIDEO: ${{ github.event.inputs.force_save_video }}
         run: xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24" npx playwright test --headed
 
       - name: Upload Test Results
