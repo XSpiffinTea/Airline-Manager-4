@@ -22,9 +22,7 @@ export class GeneralUtils {
         return new Promise(resolve => setTimeout(resolve, ms));
     }
 
-    /**
-     * 🚀 PUSAT SIMULASI MOUSE MANUSIA (GLOBAL)
-     */
+    // Move the pointer in small steps, then land on the exact target.
     public static async humanMouseMove(page: Page, targetX: number, targetY: number) {
         const steps = Math.floor(Math.random() * 5) + 6; 
         let currentX = targetX + (Math.random() * 200 - 100);
@@ -44,16 +42,13 @@ export class GeneralUtils {
         await page.mouse.move(targetX, targetY);
     }
 
-    /**
-     * 🚀 PUSAT SELEKSI KLIK MANUSIA (GLOBAL)
-     * Ditambahkan customTimeout opsional agar elemen pertama bisa menunggu lebih lama tanpa merubah global timeout elemen lain.
-     */
+    // The timeout controls how long this click waits for the element to appear.
     public static async moveAndClick(page: Page, locator: any, customTimeout = 10000) {
-        // Menggunakan customTimeout jika dipasing, jika tidak kembali ke default 10 detik
         await locator.waitFor({ state: 'visible', timeout: customTimeout });
         const box = await locator.boundingBox();
         
         if (box) {
+            // Keep the click away from the edges of the control.
             const paddingX = box.width * 0.15;
             const paddingY = box.height * 0.15;
 
@@ -63,10 +58,12 @@ export class GeneralUtils {
             await this.humanMouseMove(page, randomX, randomY);
             await this.randomSleep(200, 500); 
 
+            // Pause briefly between pressing and releasing the mouse button.
             await page.mouse.down();
             await this.randomSleep(80, 220); 
             await page.mouse.up();
         } else {
+            // If the control has no screen position yet, let Playwright handle the click.
             await locator.click();
         }
     }
@@ -76,41 +73,37 @@ export class GeneralUtils {
         await this.moveAndClick(page, locator);
     }
 
+    // Allow extra time for Play Free to appear while the home page loads.
     public async login(page: Page) {
         console.log('Logging in with enhanced keystroke and mouse dynamics...')
 
         await page.goto('https://www.airlinemanager.com/');
         
-        // 🚀 OPTIMALISASI 1: Daripada tidur kaku 5 detik, kita suruh Playwright menunggu sampai network idle (aset selesai diunduh)
-        // Jika server super cepat, proses ini hanya memakan waktu 1-2 detik saja!
+        // If the network stays busy, continue waiting for the Play Free button.
         await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => console.log("Network belum sepenuhnya idle, lanjut saja..."));
 
-        // 🚀 OPTIMALISASI 2: Kasih timeout 30 detik (30000) KHUSUS untuk tombol "PLAY FREE NOW" karena ini gerbang pertama masuk web
-        // Ingat: Playwright tidak akan menunggu sampai 30 detik penuh. Begitu tombolnya muncul di detik ke-3, ia langsung klik! Jadi tidak buang waktu.
         const playFreeButton = page.getByRole('button', { name: 'PLAY FREE NOW' });
         await GeneralUtils.moveAndClick(page, playFreeButton, 30000); 
         await GeneralUtils.randomSleep(1000, 2000);
 
-        // Kasih timeout sedikit lebih panjang juga untuk pemuatan modal login
+        // The first Log in button opens the form. The second submits it.
         const loginMenuButton = page.getByRole('button', { name: 'Log in' });
         await GeneralUtils.moveAndClick(page, loginMenuButton, 15000);
         await GeneralUtils.randomSleep(1000, 2000);
 
-        // --- Proses Pengisian Email ---
+        // Type the email and password one character at a time, pausing between fields.
         const emailInput = page.locator('#lEmail');
         await GeneralUtils.moveAndClick(page, emailInput);
         await GeneralUtils.randomSleep(400, 800);
         await emailInput.pressSequentially(this.username, { delay: Math.floor(Math.random() * 80) + 40 });
         await GeneralUtils.randomSleep(500, 1200);
         
-        // --- Proses Pengisian Password ---
         const passwordInput = page.locator('#lPass');
         await GeneralUtils.moveAndClick(page, passwordInput);
         await GeneralUtils.randomSleep(400, 800);
         await passwordInput.pressSequentially(this.password, { delay: Math.floor(Math.random() * 80) + 40 });
         await GeneralUtils.randomSleep(1000, 2000); 
 
-        // Gerakkan mouse melengkung dan klik tombol submit "Log In" final
         const submitLoginButton = page.getByRole('button', { name: 'Log In', exact: true });
         await GeneralUtils.moveAndClick(page, submitLoginButton);
         

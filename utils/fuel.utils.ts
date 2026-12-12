@@ -17,12 +17,9 @@ export class FuelUtils {
         console.log("Max Co2 Price: " + this.maxCo2Price);
     }
 
-    /**
-     * Menyimulasi pergerakan kursor mouse yang halus dari posisi saat ini ke koordinat target.
-     * Mencegah kursor melompat instan ala robot dengan memberikan efek kurva/noise mikro.
-     */
+    // Move the pointer in small steps, then land on the exact target.
     private async humanMouseMove(targetX: number, targetY: number) {
-        const steps = Math.floor(Math.random() * 5) + 5; // 5-10 langkah pergerakan kursor
+        const steps = Math.floor(Math.random() * 5) + 5;
         let currentX = targetX + (Math.random() * 200 - 100);
         let currentY = targetY + (Math.random() * 200 - 100);
 
@@ -40,29 +37,23 @@ export class FuelUtils {
         await this.page.mouse.move(targetX, targetY);
     }
 
-    /**
-     * Helper privat untuk menggerakkan mouse ke elemen target secara acak di dalam area kotak,
-     * lalu melakukan humanClick. Manusia tidak pernah mengklik tepat di tengah elemen secara konstan.
-     */
+    // Move inside the control, away from its edges. The shared helper handles the click.
     private async moveAndClick(locator: any) {
         const box = await locator.boundingBox();
         if (box) {
-            // --- TRIK ACAK KOORDINAT (HUMAN RANDOMIZATION) ---
-            // Kita beri batas aman padding 15% dari tepi kotak agar klik tidak meleset ke luar tombol
             const paddingX = box.width * 0.15;
             const paddingY = box.height * 0.15;
 
-            // Mengacak titik tujuan di dalam area aman kotak tombol/input
             const randomX = box.x + paddingX + (Math.random() * (box.width - (paddingX * 2)));
             const randomY = box.y + paddingY + (Math.random() * (box.height - (paddingY * 2)));
 
-            // Arahkan kursor menuju titik acak tersebut dengan lintasan halus
             await this.humanMouseMove(randomX, randomY);
-            await GeneralUtils.randomSleep(200, 500); // Jeda sesaat setelah mouse sampai
+            await GeneralUtils.randomSleep(200, 500);
         }
         await GeneralUtils.humanClick(this.page, locator);
     }
 
+    // Read the balance from the header first. If that fails, look beside the Account label.
     public async getCurrentBalance() {
         const accountBalanceElement = this.page.locator('#headerAccount');
         if (await accountBalanceElement.count()) {
@@ -97,7 +88,7 @@ export class FuelUtils {
         }
 
         const getCurrentFuelUnitPrice = async () => {
-            // Gerakkan kursor acak dan klik input box
+            // Request a quote for 1,000 liters to match the units of MAX_FUEL_PRICE.
             await this.moveAndClick(fuelInput);
             await GeneralUtils.randomSleep(500, 1200);
 
@@ -110,6 +101,7 @@ export class FuelUtils {
             return totalPrice > 0 ? totalPrice : 0;
         }
 
+        // Holdings tell us when supplies are low. Empty space tells us how much will fit.
         const getCurrentHolding = async () => {
             let holdingText = await this.page.locator('#holding').innerText();
             holdingText = holdingText.replaceAll(',', '');
@@ -121,12 +113,13 @@ export class FuelUtils {
             return parseInt(emptyText);
         }
 
+        // Check the balance again after opening Fuel, allowing time for the header to load.
         const getCurrentBalance = async () => {
             const accountBalanceElement = this.page.locator('#headerAccount');
             try {
                 await accountBalanceElement.first().waitFor({ state: 'visible', timeout: 10000 });
             } catch {
-                // fallback jika element header account tidak merespon cepat
+                // Keep checking the balance even if the header takes too long to appear.
             }
 
             if (await accountBalanceElement.count()) {
@@ -146,6 +139,7 @@ export class FuelUtils {
                 }
             }
 
+            // Skip the purchase if neither location shows a usable balance.
             return 0;
         }
 
@@ -164,6 +158,7 @@ export class FuelUtils {
         console.log('Current Fuel Unit Price (per 1000): ' + unitPrice);
         console.log('Current Balance: ' + currentBalance);
 
+        // The requested amount is either the empty tank space or an emergency supply.
         const calculatePurchaseAmount = (capacity: number, balance: number, pricePer1000Liters: number) => {
             if (pricePer1000Liters <= 0 || balance <= 0) {
                 return 0;
@@ -174,6 +169,7 @@ export class FuelUtils {
                 return capacity;
             }
 
+            // If the full order costs too much, spend at most half the balance.
             const halfBudget = Math.floor(balance / 2);
             const affordableLiters = Math.floor((halfBudget / pricePer1000Liters) * 1000);
             return Math.max(0, Math.min(capacity, affordableLiters));
@@ -185,7 +181,7 @@ export class FuelUtils {
                 return;
             }
 
-            // Gerakkan kursor acak menuju kotak input
+            // Replace the 1,000-liter price check with the amount we actually want to buy.
             await this.moveAndClick(fuelInput);
             await GeneralUtils.randomSleep(500, 1200);
 
@@ -195,17 +191,18 @@ export class FuelUtils {
             await fuelInput.pressSequentially(amountToBuy.toString(), { delay: Math.floor(Math.random() * 80) + 40 });
             await GeneralUtils.randomSleep(1000, 2000);
 
-            // Gerakkan kursor acak menuju ke tombol Purchase
             const purchaseButton = this.page.getByRole('button', { name: ' Purchase' });
             await this.moveAndClick(purchaseButton);
             
             console.log(`Bought Fuel Successfully! Amount of fuel bought: ${amountToBuy} Litres${label}`);
         }
 
+        // Below the normal price limit, aim to fill the tank within the available budget.
         if(unitPrice > 0 && unitPrice < this.maxFuelPrice) {
             const purchaseAmount = calculatePurchaseAmount(emptyFuel, currentBalance, unitPrice);
             await fillFuel(purchaseAmount, '');
         }
+        // Emergency orders use a separate price limit and request up to two million liters.
         else if(curHolding < 2000000 && unitPrice > 0 && unitPrice < 1250) {
             const suggestedAmount = 2000000;
             const purchaseAmount = calculatePurchaseAmount(suggestedAmount, currentBalance, unitPrice);
@@ -246,11 +243,10 @@ export class FuelUtils {
 
         console.log('Current Co2 Price: ' + curCo2Price);
 
-        // Beli CO2 jika harga di bawah target harian maksimum
+        // Below the normal CO2 price limit, buy enough to fill the remaining space.
         if(curCo2Price < this.maxCo2Price) {
             const emptyCo2Capacity = (await this.page.locator('#remCapacity').innerText()).replaceAll(',', '');
 
-            // Gerakkan kursor secara halus dan acak ke input box
             await this.moveAndClick(purchaseInput);
             await GeneralUtils.randomSleep(500, 1200);
             
@@ -260,13 +256,12 @@ export class FuelUtils {
             await purchaseInput.pressSequentially(emptyCo2Capacity, { delay: Math.floor(Math.random() * 80) + 40 });
             await GeneralUtils.randomSleep(1000, 2000);
             
-            // Gerakkan kursor secara halus dan acak menuju tombol Purchase CO2
             const purchaseButton = this.page.getByRole('button', { name: ' Purchase' });
             await this.moveAndClick(purchaseButton);
 
             console.log('Bought Co2 Successfully! Amount of co2 bought: ' + emptyCo2Capacity);
         }
-        // Kondisi darurat jika emisi kritis
+        // Emergency CO2 orders use a separate price limit and a fixed quantity of 1,000,000.
         else if(curHolding < 1000000 && curCo2Price < 180) {
             await this.moveAndClick(purchaseInput);
             await GeneralUtils.randomSleep(500, 1200);

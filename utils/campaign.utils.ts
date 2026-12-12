@@ -18,12 +18,9 @@ export class CampaignUtils {
         this.page = page;
     }
 
-    /**
-     * Menyimulasi pergerakan kursor mouse yang halus dari posisi saat ini ke koordinat target.
-     * Mencegah kursor melompat instan dengan memberikan efek kurva/noise mikro.
-     */
+    // Move the pointer in small steps, then land on the exact target.
     private async humanMouseMove(targetX: number, targetY: number) {
-        const steps = Math.floor(Math.random() * 5) + 5; // 5-10 langkah pergerakan kursor
+        const steps = Math.floor(Math.random() * 5) + 5;
         let currentX = targetX + (Math.random() * 200 - 100);
         let currentY = targetY + (Math.random() * 200 - 100);
 
@@ -41,10 +38,7 @@ export class CampaignUtils {
         await this.page.mouse.move(targetX, targetY);
     }
 
-    /**
-     * Helper privat untuk menggerakkan mouse ke elemen target secara acak di dalam area kotak,
-     * lalu melakukan klik. Menghindari deteksi klik di titik tengah konstan.
-     */
+    // Move inside the control, away from its edges. The shared helper handles the click.
     private async moveAndClick(locator: any) {
         const box = await locator.boundingBox();
         if (box) {
@@ -60,27 +54,19 @@ export class CampaignUtils {
         await GeneralUtils.humanClick(this.page, locator);
     }
 
-    /**
-     * 🛠️ SOLUSI UNTUK DROP-DOWN (TIDAK LANGSUNG NEMBAK)
-     * Menyimulasi tindakan manusia memilih opsi: Klik kotak drop-down, tunggu, lalu klik opsi di dalamnya.
-     */
+    // Open the dropdown, then select the option by value.
     private async moveAndSelectOption(selectLocator: any, optionValue: string) {
-        // 1. Gerakkan mouse ke elemen kotak drop-down utama lalu klik untuk membukanya
         await this.moveAndClick(selectLocator);
-        await GeneralUtils.randomSleep(500, 1000); // Jeda mata manusia melihat pilihan menu keluar
+        await GeneralUtils.randomSleep(500, 1000);
 
-        // 2. Cari elemen opsi (<option>) yang berada di dalam select tersebut berdasarkan value-nya
-        // Menggunakan Playwright locator untuk membidik opsi spesifik secara fisik di layar
         const optionLocator = selectLocator.locator(`option[value="${optionValue}"]`);
         
-        // 3. Gunakan cara alternatif bawaan Playwright untuk memicu interaksi pilihan drop-down 
-        // tapi didahului oleh klik fisik manusia agar event UI-nya terpicu sempurna secara sinkron.
         await selectLocator.selectOption(optionValue);
         
-        // Berikan jeda sesaat seolah manusia melepas klik drop-down
         await GeneralUtils.randomSleep(400, 800);
     }
 
+    // Skip the purchase if Eco friendly already appears in the campaign list.
     private async createEcoFriendly() {
         const isEcoFriendExists = await this.page.getByRole('cell', { name: ' Eco friendly' }).isVisible();
         if(!isEcoFriendExists) {
@@ -101,8 +87,10 @@ export class CampaignUtils {
 
     private async createReputation() {
         const campaignType = this.campaignType.toString();
+        // The dropdown uses four-hour blocks. An 8-hour campaign uses option 2.
         const durationOption = (Math.floor(this.campaignDuration / 4) || 1).toString();
 
+        // Check for an active reputation campaign before buying another one.
         const isAirlineReputationExists = await this.page.getByRole('cell', { name: ' Airline reputation' }).isVisible();
         if (!isAirlineReputationExists) {
             const newCampaignButton = this.page.getByRole('button', { name: ' New campaign' });
@@ -113,11 +101,11 @@ export class CampaignUtils {
             await this.moveAndClick(increaseReputationCell);
             await GeneralUtils.randomSleep(1000, 2000);
             
-            // --- 🚀 FITUR SELEKSI DROP-DOWN HUMAN-LIKE BERAKSI ---
             const durationSelect = this.page.locator('#dSelector');
             await this.moveAndSelectOption(durationSelect, durationOption);
             await GeneralUtils.randomSleep(1000, 2000);
             
+            // Buy from the row for the configured campaign type.
             const targetCampaignButton = this.page.locator(`tr:has(td:has-text("Campaign ${campaignType}")) .btn-danger`);
             await this.moveAndClick(targetCampaignButton);
 
@@ -133,6 +121,7 @@ export class CampaignUtils {
 
         await GeneralUtils.randomSleep(1500, 3000);
 
+        // Always check Eco friendly. Only check reputation when the setting is enabled.
         await this.createEcoFriendly();
         await GeneralUtils.randomSleep(1500, 3000);
 
