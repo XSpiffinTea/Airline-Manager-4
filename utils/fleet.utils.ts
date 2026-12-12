@@ -10,12 +10,9 @@ export class FleetUtils {
         this.maxTry = 8;
     }
 
-    /**
-     * Menyimulasi pergerakan kursor mouse yang halus dari posisi saat ini ke koordinat target.
-     * Mencegah kursor melompat instan dengan memberikan efek kurva/noise mikro.
-     */
+    // Move the pointer in small steps, then land on the exact target.
     private async humanMouseMove(targetX: number, targetY: number) {
-        const steps = Math.floor(Math.random() * 5) + 5; // 5-10 langkah pergerakan kursor
+        const steps = Math.floor(Math.random() * 5) + 5;
         let currentX = targetX + (Math.random() * 200 - 100);
         let currentY = targetY + (Math.random() * 200 - 100);
 
@@ -33,22 +30,18 @@ export class FleetUtils {
         await this.page.mouse.move(targetX, targetY);
     }
 
-    /**
-     * Helper privat untuk menggerakkan mouse ke elemen target secara acak di dalam area kotak,
-     * lalu melakukan klik fisik manusiawi (tidak konstan di tengah box).
-     */
+    // Move inside the control, away from its edges. The shared helper handles the click.
     private async moveAndClick(locator: any) {
         const box = await locator.boundingBox();
         if (box) {
             const paddingX = box.width * 0.15;
             const paddingY = box.height * 0.15;
 
-            // Mengacak titik tujuan di dalam area aman kotak tombol
             const randomX = box.x + paddingX + (Math.random() * (box.width - (paddingX * 2)));
             const randomY = box.y + paddingY + (Math.random() * (box.height - (paddingY * 2)));
 
             await this.humanMouseMove(randomX, randomY);
-            await GeneralUtils.randomSleep(200, 500); // Jeda sesaat setelah mouse mendarat
+            await GeneralUtils.randomSleep(200, 500);
         }
         await GeneralUtils.humanClick(this.page, locator);
     }
@@ -57,14 +50,15 @@ export class FleetUtils {
         let departAllVisible = await this.page.locator('#departAll').isVisible();
         console.log('Looking if there are any planes to be departed...')
 
+        // Depart All sends up to 20 aircraft at a time. Limit the number of batches
+        // in case the button stays visible.
         let count = 0; 
         while(departAllVisible && count < this.maxTry) {
             console.log('Departing 20 or less...');
 
             let departAll = this.page.locator('#departAll');
             
-            // Tunggu respons API rute penerbangan asli selesai diproses jaringan,
-            // dikombinasikan dengan fungsi moveAndClick yang meluncur halus secara acak.
+            // Listen for the route response before clicking so we catch fast replies.
             await Promise.all([
                 this.page.waitForResponse(response => 
                     response.url().includes('route') && response.status() === 200, 
@@ -73,13 +67,15 @@ export class FleetUtils {
                 this.moveAndClick(departAll)
             ]);
 
-            // Tambahkan jeda santai manusia pasca-klik (proses berpikir/animasi)
+            // Give the routes panel time to update even if the response timed out.
             await GeneralUtils.randomSleep(1500, 3000);
             
+            // Stop if the game says some aircraft cannot depart.
             const cantDepartPlane = await this.page.getByText('×Unable to departSome A/C was').isVisible();
             if(cantDepartPlane)
                 break;
 
+            // Check whether another batch is ready after each departure.
             departAllVisible = await this.page.locator('#departAll').isVisible();
             count++;
         }

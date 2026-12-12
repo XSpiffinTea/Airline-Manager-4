@@ -69,10 +69,10 @@ The bot opens the maintenance planning panel and handles bulk checks and repairs
 Maintenance features:
 
 - Opens the **Plan** panel.
-- Runs **Bulk check** for aircraft that have dangerous/warning indicators.
+- Selects aircraft with at most `HOURS_CHECK` hours remaining. If the card has no readable number, a red warning triggers selection.
 - Scrolls to aircraft cards when they are outside the visible viewport.
 - Scrolls back to the top before submitting when scrolling was needed.
-- Runs **Bulk repair** with the repair threshold default set to `30%` and A-check at `20H`
+- Defaults to 30% wear for bulk repairs and 30 hours remaining for A-checks.
 - Skips repair submission when no aircraft match the repair condition.
 
 ### 6. Depart All Aircraft
@@ -199,8 +199,8 @@ Setup steps:
 
 Manual workflow inputs:
 
-- `aktifkan_random_delay`: enables a randomized delay before the bot starts.
-- `paksa_simpan_video`: forces Playwright to keep screenshots/videos for review.
+- `enable_random_delay` adds a random delay before the bot starts.
+- `force_save_video` keeps screenshots and videos even when the test passes.
 
 The workflow also:
 
@@ -292,8 +292,8 @@ Use this JSON request body:
 {
   "ref": "main",
   "inputs": {
-    "aktifkan_random_delay": "true",
-    "paksa_simpan_video": "false"
+    "enable_random_delay": "true",
+    "force_save_video": "false"
   }
 }
 ```

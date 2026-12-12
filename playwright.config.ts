@@ -6,7 +6,7 @@ import { defineConfig, devices } from '@playwright/test';
  */
 // require('dotenv').config();
 
-// Membaca variabel PAKSI_VIDEO yang dikirim dari file .yml
+// The workflow passes the video setting to Playwright through the environment.
 const isPaksaNonton = process.env.PAKSI_VIDEO === 'true';
 
 /**
@@ -18,7 +18,7 @@ export default defineConfig({
   fullyParallel: true,
   /* Fail the build on CI if you accidentally left test.only in the source code. */
   forbidOnly: !!process.env.CI,
-  /* Retry on CI only */
+  /* Panel retries are handled inside the test. */
   retries: process.env.CI ? 0 : 0,
   /* Opt out of parallel tests on CI. */
   workers: process.env.CI ? 1 : undefined,
@@ -32,10 +32,9 @@ export default defineConfig({
     /* Collect trace when retrying the failed test. See https://playwright.dev */
     trace: 'on-first-retry',
     
-    // Jika tombol dicentang, paksa ambil screenshot selalu. Jika tidak, pakai bawaan Anda (only-on-failure).
+    // Keep screenshots and videos from passing tests only when requested.
     screenshot: isPaksaNonton ? 'on' : 'only-on-failure',
     
-    // Jika tombol dicentang, paksa rekam video selalu agar bisa ditonton. Jika tidak, pakai bawaan Anda (retain-on-failure).
     video: isPaksaNonton ? 'on' : 'retain-on-failure'
   },
 
