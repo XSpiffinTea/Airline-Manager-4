@@ -159,7 +159,7 @@ Create a `.env` file for local runs, or configure GitHub Actions secrets/variabl
 | `INCREASE_AIRLINE_REPUTATION` | Variable | `false` | Set to `true` to enable reputation campaigns. |
 | `CAMPAIGN_TYPE` | Variable | `1` | Reputation campaign type to purchase. |
 | `CAMPAIGN_DURATION` | Variable | `4` | Campaign duration. The code converts this into the dropdown option. |
-| `PAKSI_VIDEO` | Variable/workflow input | `false` | When `true`, Playwright keeps screenshots and videos for every run. |
+| `FORCE_SAVE_VIDEO` | Environment variable | `false` | Set to `true` to keep screenshots and videos for every run. GitHub Actions sets this from `force_save_video`. |
 
 Example local `.env`:
 
@@ -342,7 +342,7 @@ npx playwright show-report
 .
 ├── .github/workflows/
 │   ├── playwright.yml       # Main GitHub Actions workflow
-│   └── playwright.dudu      # Archived/example scheduled workflow
+│   └── playwright.yml.example # Archived/example scheduled workflow
 ├── tests/
 │   └── airlineManager.spec.ts
 ├── utils/
