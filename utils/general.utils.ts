@@ -1,4 +1,4 @@
-import { Page } from "@playwright/test";
+import { ConsoleMessage, Page, errors } from "@playwright/test";
 
 require('dotenv').config();
 
@@ -83,11 +83,43 @@ export class GeneralUtils {
         await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => console.log("The network is still busy. Continuing to the login screen."));
 
         const playFreeButton = page.getByRole('button', { name: 'PLAY FREE NOW' });
-        await GeneralUtils.moveAndClick(page, playFreeButton, 30000); 
-        await GeneralUtils.randomSleep(1000, 2000);
-
         // The first Log in button opens the form. The second submits it.
         const loginMenuButton = page.getByRole('button', { name: 'Log in' });
+        const clickMessage = '[Login] The Play Free Now button received a click.';
+        const logPlayFreeClick = (message: ConsoleMessage) => {
+            if (message.text() === clickMessage) {
+                console.log(clickMessage);
+            }
+        };
+
+        page.on('console', logPlayFreeClick);
+        try {
+            for (let attempt = 1; attempt <= 2; attempt++) {
+                try {
+                    await playFreeButton.evaluate((button, message) => {
+                        button.addEventListener('click', () => console.log(message), {
+                            capture: true,
+                            once: true,
+                        });
+                    }, clickMessage, { timeout: 30000 });
+                    await GeneralUtils.moveAndClick(page, playFreeButton, 30000);
+                    await GeneralUtils.randomSleep(1000, 2000);
+                    await loginMenuButton.waitFor({ state: 'visible', timeout: 15000 });
+                    break;
+                } catch (error) {
+                    // Only reload if the first attempt timed out on the landing page.
+                    if (attempt === 2 || !(error instanceof errors.TimeoutError) ||
+                        !(await playFreeButton.isVisible()) || await loginMenuButton.isVisible()) {
+                        throw error;
+                    }
+                    console.log('[Login] The login menu did not open. Reloading and trying once more.');
+                    await page.reload({ waitUntil: 'domcontentloaded', timeout: 15000 });
+                }
+            }
+        } finally {
+            page.off('console', logPlayFreeClick);
+        }
+
         await GeneralUtils.moveAndClick(page, loginMenuButton, 15000);
         await GeneralUtils.randomSleep(1000, 2000);
 
