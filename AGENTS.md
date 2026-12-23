@@ -21,6 +21,10 @@ The active workflow is scheduled at `17,47 * * * *`, at :17 and :47 UTC. It also
 
 Workflow credentials are GitHub Actions secrets named `EMAIL` and `PASSWORD`. Other thresholds and campaign settings are GitHub Actions variables. Local runs read these values from `.env`. Never put secret values in this file, commits, logs, PR descriptions, or examples. `FORCE_SAVE_VIDEO` controls retaining video for successful tests. Failed tests retain diagnostic media through the configured Playwright settings. Artifacts are retained for seven days.
 
+`playwright.config.ts` sets `trace: 'on-first-retry'`, but Playwright retries are set to zero in both CI and local runs. A failed run therefore does not currently include a trace. Screenshots and videos are retained on failure. Successful-run video saving is enabled only when `FORCE_SAVE_VIDEO` is exactly `true`. The config reads this variable before the test utilities load `.env`, so set it in the shell or workflow environment when requesting a successful-run video.
+
+Scheduled passing runs normally have no files in `test-results/`, since screenshots and videos are kept only on failure unless forced on. The always-run artifact upload step can therefore log a harmless “No files were found” warning on passing scheduled runs.
+
 Typical local commands are `npm install`, `npx playwright install chromium`, then `npx playwright test`. To mimic the workflow's headed mode on Linux, use Xvfb with `xvfb-run --auto-servernum npx playwright test --headed`. The full test signs into and operates a real game account, so do not launch it casually or dispatch the live workflow as a substitute for a mock test. Ask first when the user has not requested a live run.
 
 ## Decisions and behavior to preserve
@@ -31,25 +35,28 @@ Typical local commands are `npm install`, `npx playwright install chromium`, the
 - Existing game UI labels and selectors must continue matching the English interface. Treat these as external UI contracts.
 - Playwright's `--headed` workflow mode runs in a virtual display. It is still headed even without a physical monitor. Prior GitHub runs used this workflow command.
 - Scheduled jobs may start late or be skipped by GitHub. The workflow also has a random pre-test delay, so compare run start timestamps rather than job completion times when auditing cadence.
+- Parts of `README.md` are stale. Its GitHub Actions section says the active workflow is manual-only and recommends an external scheduler, while the current workflow has an active schedule. Check `.github/workflows/playwright.yml` for current workflow behavior.
 
 ## Login failure context
 
-Login opens the landing page, clicks `Play Free Now`, waits for the login menu, then enters credentials. The click and one-reload retry were added after run #37 timed out waiting for the login menu. The click helper uses a randomized point within the button, human-like mouse movement, and mouse down/up. A capture-phase click listener writes `[Login] The Play Free Now button received a click.` to the job log. If the menu wait times out and the landing button remains visible while the login menu is absent, the code reloads once and retries. It does not enter credentials until the login menu appears.
+Login opens the landing page, clicks `Play Free Now`, waits for the login menu, then enters credentials. The click confirmation and one-reload retry were added after run #37 timed out waiting for the login menu. The click helper uses a randomized point within the button, human-like mouse movement, and mouse down/up. A capture-phase click listener in the page logs `[Login] The Play Free Now button received a click.` and a Playwright console listener forwards that line to the job log. If a timeout occurs during the button attempt while the landing button remains visible and the login menu is absent, the code reloads once and retries. It does not enter credentials until the login menu appears.
 
 In the audit of 70 runs after click logging and reload recovery were introduced, seven runs logged the menu stall. Five recovered after reload. Runs #79 and #87 failed after the reload and both recordings remained on the landing page. They had no click confirmation in the logs. In later cadence data through run #230, all 117 runs after run #113 completed successfully. The sample is small and this history does not establish whether missing click events are caused by a missed click, page readiness, or another browser-side issue. If this recurs, inspect the video and logs first. Consider adding a small pointer-target diagnostic before changing click behavior.
+
+The login flow does not routinely capture general browser console errors, failed network requests, or pointer coordinates. The click line confirms that a click event reached the button, but it does not confirm that the login menu opened. Current diagnostics cannot identify why a click event is absent.
 
 ## Purchase and maintenance notes
 
 CO2 emergency purchases are intentional code behavior. The emergency branch can buy a fixed 1,000,000 quotas when current holding is below 1,000,000, price is below 180, and tank capacity remains. The normal configured CO2 price limit is separate. A purchase log containing `Emergency Buy` should be interpreted using the actual holding, price, and capacity conditions. In manual run #44, the purchase was confirmed in the UI and the `utils/fuel.utils.ts` logic matched the branch under review.
 
-Maintenance selection works from aircraft cards and the configured `HOURS_CHECK` threshold. When card hours cannot be read, the current implementation treats that aircraft as needing selection and logs a warning. Bulk actions verify the selected count before submission. Preserve these safeguards when editing selectors or selection logic.
+Maintenance selection works from aircraft cards and the configured `HOURS_CHECK` threshold. A card with readable hours is selected when its hours are at or below the threshold. When its hours are unreadable, it is selected only if it also has the game's red warning marker (`.text-danger`). Other unreadable cards are skipped. Bulk actions verify the selected count and button state before submission. Preserve these safeguards when editing selectors or selection logic.
 
 ## Prior work and review context
 
 - Earlier merged PRs translated useful comments and identifiers, renamed the video setting to `FORCE_SAVE_VIDEO`, and corrected aircraft A-check hours parsing and selection checks.
 - PR #5 (`fix/login-menu-retry`) added the login click confirmation and one-time reload retry. It was merged to `main`.
 - PR #6 (`ci/schedule-every-30-minutes`) changed the cron from hourly to twice hourly at :17 and :47 UTC. It was merged to `main`.
-- Before PR #6, a recent hourly sample averaged about 60 minutes between starts. The first 116 post-change gaps through run #230 averaged about 47.8 minutes with a 52.6-minute median. Daily averages varied. The schedule was within the agreed 45–75 minute monitoring range at that check. Recompute from current GitHub history before making new cadence claims.
+- Before PR #6, a recent hourly sample averaged about 60 minutes between starts. The first 116 post-change gaps through run #230 (checked Dec 21, 2026 Toronto time) averaged about 47.8 minutes with a 52.6-minute median. Daily averages varied. The schedule was within the agreed 45–75 minute monitoring range at that check. Recompute from current GitHub history before making new cadence claims.
 - A manual run #44 showed that the login and airline operation flow can complete and that the emergency CO2 purchase can occur under its configured conditions.
 
 ## Handoff cautions
