@@ -11,7 +11,7 @@ on:
         required: false
         default: true
       force_save_video:
-        description: 'Check to force video recording for playback (Default: OFF)'
+        description: 'Check to force video recording for playback (Default: ON)'
         type: boolean
         required: false
         default: true

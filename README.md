@@ -200,7 +200,7 @@ Setup steps:
 Manual workflow inputs:
 
 - `enable_random_delay` adds a random delay before the bot starts.
-- `force_save_video` keeps screenshots and videos even when the test passes.
+- `force_save_video` keeps screenshots and videos for 7 days even when the test passes. It is on by default and the video shows your login email.
 
 The workflow also:
 
