@@ -208,9 +208,9 @@ The workflow also:
 - Installs dependencies with `npm ci`.
 - Caches Playwright browsers.
 - Installs Playwright Chromium.
-- Creates `.env` from GitHub secrets and variables.
+- Passes GitHub secrets and variables directly to the test.
 - Runs `npx playwright test`.
-- Uploads Playwright test artifacts.
+- Uploads screenshots and videos only, since text files can contain login details.
 - Auto-commits `last-commit.txt` if the monthly keepalive logic changed it.
 
 ## Recommended Scheduling with cron-job.org

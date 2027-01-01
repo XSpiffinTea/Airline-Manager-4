@@ -72,27 +72,21 @@ jobs:
         # Installs Xvfb so the Linux runner has a virtual monitor
         run: sudo apt-get update && sudo apt-get install -y xvfb
 
-      - name: Create .env file
-        env:
-          EMAIL: ${{ secrets.EMAIL }}
-          PASSWORD: ${{ secrets.PASSWORD }}
-        run: |
-          {
-            printf 'EMAIL=%s\n' "$EMAIL"
-            printf 'PASSWORD=%s\n' "$PASSWORD"
-            echo "MAX_FUEL_PRICE=${{ vars.MAX_FUEL_PRICE }}"
-            echo "MAX_CO2_PRICE=${{ vars.MAX_CO2_PRICE }}"
-            echo "INCREASE_AIRLINE_REPUTATION=${{ vars.INCREASE_AIRLINE_REPUTATION }}"
-            echo "CAMPAIGN_TYPE=${{ vars.CAMPAIGN_TYPE }}"
-            echo "CAMPAIGN_DURATION=${{ vars.CAMPAIGN_DURATION }}"
-            # Dynamic maintenance threshold variables
-            echo "REPAIR_WEAR=${{ vars.REPAIR_WEAR }}"
-            echo "HOURS_CHECK=${{ vars.HOURS_CHECK }}"
-          } > .env
-
       - name: Run Playwright tests (Headed Mode via Xvfb)
         env:
+          # Pass settings directly so special characters such as # in the password stay intact
+          EMAIL: ${{ secrets.EMAIL }}
+          PASSWORD: ${{ secrets.PASSWORD }}
+          MAX_FUEL_PRICE: ${{ vars.MAX_FUEL_PRICE }}
+          MAX_CO2_PRICE: ${{ vars.MAX_CO2_PRICE }}
+          INCREASE_AIRLINE_REPUTATION: ${{ vars.INCREASE_AIRLINE_REPUTATION }}
+          CAMPAIGN_TYPE: ${{ vars.CAMPAIGN_TYPE }}
+          CAMPAIGN_DURATION: ${{ vars.CAMPAIGN_DURATION }}
+          REPAIR_WEAR: ${{ vars.REPAIR_WEAR }}
+          HOURS_CHECK: ${{ vars.HOURS_CHECK }}
           FORCE_SAVE_VIDEO: ${{ github.event.inputs.force_save_video }}
+          # Stop Playwright from saving page text, which can include the typed password
+          PLAYWRIGHT_NO_COPY_PROMPT: '1'
         run: xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24" npx playwright test --headed
 
       - name: Upload Test Results
@@ -100,7 +94,10 @@ jobs:
         if: always() # Always upload test results and recorded videos
         with:
           name: playwright-report
-          path: test-results/
+          # Upload images and video only. Text files can contain login details.
+          path: |
+            test-results/**/*.png
+            test-results/**/*.webm
           retention-days: 7
 
       # Automatically push last-commit.txt if modified by the test script (60-day keepalive)
