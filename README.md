@@ -200,7 +200,7 @@ Setup steps:
 Manual workflow inputs:
 
 - `enable_random_delay` adds a random delay before the bot starts.
-- `force_save_video` keeps screenshots and videos even when the test passes.
+- `force_save_video` keeps screenshots and videos for 7 days even when the test passes. It is on by default and the video shows your login email.
 
 The workflow also:
 
@@ -208,9 +208,9 @@ The workflow also:
 - Installs dependencies with `npm ci`.
 - Caches Playwright browsers.
 - Installs Playwright Chromium.
-- Creates `.env` from GitHub secrets and variables.
+- Passes GitHub secrets and variables directly to the test.
 - Runs `npx playwright test`.
-- Uploads Playwright test artifacts.
+- Uploads screenshots and videos only, since text files can contain login details.
 - Auto-commits `last-commit.txt` if the monthly keepalive logic changed it.
 
 ## Recommended Scheduling with cron-job.org
