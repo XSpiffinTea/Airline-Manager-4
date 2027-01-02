@@ -60,6 +60,7 @@ Campaign features:
 - Optionally starts an **Increase airline reputation** campaign when `INCREASE_AIRLINE_REPUTATION=true`.
 - Supports selecting the reputation campaign type through `CAMPAIGN_TYPE`.
 - Supports selecting campaign duration through `CAMPAIGN_DURATION`.
+- Buys a reputation campaign only when no other campaign besides Eco friendly is active and at least `CAMPAIGN_MIN_BALANCE` is left afterwards.
 - Uses human-like dropdown selection with mouse movement and visual delay.
 
 ### 5. Automatic Maintenance and A-Checks
@@ -159,6 +160,7 @@ Create a `.env` file for local runs, or configure GitHub Actions secrets/variabl
 | `INCREASE_AIRLINE_REPUTATION` | Variable | `false` | Set to `true` to enable reputation campaigns. |
 | `CAMPAIGN_TYPE` | Variable | `1` | Reputation campaign type to purchase. |
 | `CAMPAIGN_DURATION` | Variable | `4` | Campaign duration. The code converts this into the dropdown option. |
+| `CAMPAIGN_MIN_BALANCE` | Variable | `5000000` | Money that must be left after buying a reputation campaign. Digits only. |
 | `FORCE_SAVE_VIDEO` | Environment variable | `false` | Set to `true` to keep screenshots and videos for every run. GitHub Actions sets this from `force_save_video`. |
 
 Example local `.env`:
@@ -171,6 +173,7 @@ MAX_CO2_PRICE=120
 INCREASE_AIRLINE_REPUTATION=true
 CAMPAIGN_TYPE=1
 CAMPAIGN_DURATION=4
+CAMPAIGN_MIN_BALANCE=5000000
 REPAIR_WEAR=30
 HOURS_CHECK=20
 ```
@@ -194,6 +197,7 @@ Setup steps:
    - `INCREASE_AIRLINE_REPUTATION` if you want reputation campaigns
    - `CAMPAIGN_TYPE` if reputation campaigns are enabled
    - `CAMPAIGN_DURATION` if reputation campaigns are enabled
+   - `CAMPAIGN_MIN_BALANCE` to keep more or less than $5,000,000 after buying one
 5. Open the **Actions** tab.
 6. Run the **Playwright Tests** workflow manually.
 
