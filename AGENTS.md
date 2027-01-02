@@ -27,7 +27,7 @@ Scheduled passing runs normally have no files in `test-results/`, since screensh
 
 Typical local commands are `npm install`, `npx playwright install chromium`, then `npx playwright test`. To mimic the workflow's headed mode on Linux, use Xvfb with `xvfb-run --auto-servernum npx playwright test --headed`. The full test signs into and operates a real game account, so do not launch it casually or dispatch the live workflow as a substitute for a mock test. Ask first when the user has not requested a live run.
 
-The test stops at 180 seconds, and the slowest run through #495 took about 172. Campaigns run before departures, so a hang there stops planes from leaving.
+The test stops at 240 seconds. The slowest run through #495 took about 172, with no reputation campaign purchase. Campaigns run before departures, so a hang there stops planes from leaving.
 
 Variable values are not validated. Prices must be plain digits, because `1,000` is read as 1. `REPAIR_WEAR` must match an option in the game's dropdown, or the run hangs until the time limit.
 
@@ -58,7 +58,7 @@ CO2 emergency purchases are intentional code behavior. The emergency branch can 
 
 Maintenance selection works from aircraft cards and the configured `HOURS_CHECK` threshold. A card with readable hours is selected when its hours are at or below the threshold. When its hours are unreadable, it is selected only if it also has the game's red warning marker (`.text-danger`). Other unreadable cards are skipped. Bulk actions verify the selected count and button state before submission. Preserve these safeguards when editing selectors or selection logic.
 
-The airline reputation campaign step exists but is off by default. Through run #521 it had never run live, so its selectors are unverified. It also has no balance check.
+The airline reputation campaign step is off by default. Its screens and selectors were checked in the real game, but it had not bought a campaign live when this was written. No reputation campaign was active during that check, so any second active campaign row counts as one. It buys only if at least `CAMPAIGN_MIN_BALANCE` (default `5000000`) is left afterwards, and a value that is not plain digits blocks the purchase. Supervise the first purchase.
 
 ## Prior work and review context
 
