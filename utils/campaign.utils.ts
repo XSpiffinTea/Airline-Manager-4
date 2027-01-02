@@ -1,4 +1,4 @@
-import { Page } from "@playwright/test";
+import { Locator, Page } from "@playwright/test";
 import { GeneralUtils } from "./general.utils";
 
 export class CampaignUtils {
@@ -7,12 +7,15 @@ export class CampaignUtils {
     increaseAirlineReputation: boolean = false;
     campaignType: number = 1;
     campaignDuration: number = 4;
+    minBalance: number = 5000000;
 
     constructor(page: Page) {
         if(process.env.INCREASE_AIRLINE_REPUTATION === 'true') {
             this.increaseAirlineReputation = true;
             this.campaignType = parseInt(process.env.CAMPAIGN_TYPE!);
             this.campaignDuration = parseInt(process.env.CAMPAIGN_DURATION!);
+            // Money to keep after buying. A value such as 5M becomes NaN, which blocks the purchase.
+            this.minBalance = Number(process.env.CAMPAIGN_MIN_BALANCE || this.minBalance);
         }
 
         this.page = page;
@@ -90,8 +93,18 @@ export class CampaignUtils {
         // The dropdown uses four-hour blocks. An 8-hour campaign uses option 2.
         const durationOption = (Math.floor(this.campaignDuration / 4) || 1).toString();
 
+        // Buying Eco friendly hides the campaign list, so open Marketing again.
+        const marketingButton = this.page.getByRole('button', { name: ' Marketing' });
+        await this.moveAndClick(marketingButton);
+        await GeneralUtils.randomSleep(1500, 3000);
+
+        // Eco friendly is always bought first, so seeing it means the list has loaded.
+        const activeCampaigns = this.page.locator('#active-campaigns');
+        await activeCampaigns.getByRole('cell', { name: ' Eco friendly' }).waitFor({ state: 'visible' });
+
         // Check for an active reputation campaign before buying another one.
-        const isAirlineReputationExists = await this.page.getByRole('cell', { name: ' Airline reputation' }).isVisible();
+        // Any second row counts, because the game's label for it is not verified yet.
+        const isAirlineReputationExists = await activeCampaigns.locator('tr').count() > 1;
         if (!isAirlineReputationExists) {
             const newCampaignButton = this.page.getByRole('button', { name: ' New campaign' });
             await this.moveAndClick(newCampaignButton);
@@ -107,9 +120,25 @@ export class CampaignUtils {
             
             // Buy from the row for the configured campaign type.
             const targetCampaignButton = this.page.locator(`tr:has(td:has-text("Campaign ${campaignType}")) .btn-danger`);
-            await this.moveAndClick(targetCampaignButton);
 
-            console.log("Increased Airline Reputation Successfully!");
+            // Accept only digits and commas. Anything else becomes NaN.
+            const readNumber = async (locator: Locator) => {
+                const text = (await locator.innerText()).replaceAll(',', '').trim();
+                return /^\d+$/.test(text) ? parseInt(text) : NaN;
+            }
+
+            const price = await readNumber(targetCampaignButton.locator('span'));
+            const balance = await readNumber(this.page.locator('#headerAccount'));
+
+            // NaN fails this check, so an unreadable value never leads to a purchase.
+            if (price > 0 && balance - price >= this.minBalance) {
+                await this.moveAndClick(targetCampaignButton);
+                console.log(`Increased Airline Reputation Successfully! Price: ${price}, balance before: ${balance}`);
+            } else {
+                console.log(`Skipped reputation campaign because of low balance or an unreadable value. Price: ${price}, balance: ${balance}, minimum to keep: ${this.minBalance}`);
+            }
+        } else {
+            console.log('Skipped reputation campaign because a campaign is already active.');
         }
     }
 
@@ -126,7 +155,14 @@ export class CampaignUtils {
         await GeneralUtils.randomSleep(1500, 3000);
 
         if(this.increaseAirlineReputation) {
-            await this.createReputation();
+            // Playwright waits forever for a missing element by default. Limit it so departures still run.
+            this.page.setDefaultTimeout(10000);
+            try {
+                await this.createReputation();
+            } catch (error) {
+                console.log('An error interrupted the reputation campaign. Continuing.', (error as Error).message.split('\n')[0]);
+            }
+            this.page.setDefaultTimeout(0);
         }
 
         console.log('Campaign Created Finished!');

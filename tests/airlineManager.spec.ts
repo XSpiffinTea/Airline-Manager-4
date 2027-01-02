@@ -12,8 +12,8 @@ require('dotenv').config();
 // The run starts with a monthly log check and login. The last section
 // sets the order for fuel, maintenance, marketing and departures.
 test('All Operations', async ({ page }) => {
-  // Allow time for the pauses between browser actions.
-  test.setTimeout(180000);
+  // Allow time for the pauses between browser actions, including a reputation campaign purchase.
+  test.setTimeout(240000);
 
   // On the first day of each UTC month, write the marker once. CI handles the commit.
   const today = new Date();

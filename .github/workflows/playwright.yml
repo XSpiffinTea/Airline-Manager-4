@@ -82,6 +82,7 @@ jobs:
           INCREASE_AIRLINE_REPUTATION: ${{ vars.INCREASE_AIRLINE_REPUTATION }}
           CAMPAIGN_TYPE: ${{ vars.CAMPAIGN_TYPE }}
           CAMPAIGN_DURATION: ${{ vars.CAMPAIGN_DURATION }}
+          CAMPAIGN_MIN_BALANCE: ${{ vars.CAMPAIGN_MIN_BALANCE }}
           REPAIR_WEAR: ${{ vars.REPAIR_WEAR }}
           HOURS_CHECK: ${{ vars.HOURS_CHECK }}
           FORCE_SAVE_VIDEO: ${{ github.event.inputs.force_save_video }}
